@@ -63,15 +63,18 @@ export const SCREEN_WIN = 'win';
 const PANEL = { width: 660, top: 150, line: 32, bottom: 76 };
 const PHASE_LABEL = { dawn: 'Dawn', day: 'Daylight', dusk: 'Dusk', night: 'Night' };
 
+// Linear interpolation helper used by color blending and gradient transitions.
 function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+// Converts a #rrggbb palette string into numeric RGB channels for mixing math.
 function hexToRgb(hex) {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// Blends two hex colors by t, returning an rgb() string for canvas fill styles.
 function mix(hexA, hexB, t) {
   const a = hexToRgb(hexA);
   const b = hexToRgb(hexB);
@@ -81,6 +84,7 @@ function mix(hexA, hexB, t) {
   return `rgb(${r}, ${g}, ${bl})`;
 }
 
+// Maps world state to the phase label used by visuals; victory renders as dawn.
 function displayPhase(state) {
   return state.won ? 'dawn' : phaseName(state.elapsed);
 }
@@ -149,6 +153,7 @@ export function createRenderer(canvas) {
   }
 
   const fonts = new Map();
+  // Draws a single canvas text run, caching font strings by size to avoid churn.
   function text(value, x, y, size, color, align) {
     if (!fonts.has(size)) fonts.set(size, `${size}px ${FONT}`);
     context.font = fonts.get(size);
@@ -157,6 +162,7 @@ export function createRenderer(canvas) {
     context.fillText(value, x, y);
   }
 
+  // Fills a circle path at the given position; shared by nodes, flames, and HUD dots.
   function circle(x, y, r) {
     context.beginPath();
     context.arc(x, y, r, 0, Math.PI * 2);

@@ -1,10 +1,17 @@
-// Boot and the one loop: input is read once per frame, the world advances in fixed
-// 1/60 s steps (several in a slow frame, none in a fast one), and the renderer paints
-// what is there. The game moves between five screens: title, play, paused, game over
-// and win.
-//
-// ?seed=N fixes the island. ?shot=day|dusk|night|dawn (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
+/**
+ * Browser bootstrap and frame loop for Emberfall.
+ *
+ * This module wires together the major subsystems: config/constants, deterministic
+ * RNG, world simulation, input, rendering, audio, and screenshot staging. It owns
+ * screen transitions (title, play, paused, over, win) and the fixed-step update loop.
+ *
+ * Responsibilities include parsing URL params, persisting best score, converting
+ * click positions into field actions, dispatching world event flags to sound/UI
+ * announcements, and handling visibility changes by pausing active play.
+ *
+ * The simulation uses an accumulator with a capped frame delta so gameplay remains
+ * stable across frame rates and avoids huge catch-up after stalls.
+ */
 import { BEST_KEY, FIELD, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_BUILD, EVENT_EAT, EVENT_GATHER, EVENT_HIT, EVENT_HOWL, EVENT_OVER, EVENT_TORCH, EVENT_WIN } from './world.js';

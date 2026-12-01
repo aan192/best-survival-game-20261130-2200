@@ -1,3 +1,21 @@
+/**
+ * Emberfall packaging entry
+ * -------------------------
+ * This script prepares the make.fun hand-in for Emberfall. The deliverable is a
+ * self-contained output directory containing the playable static game, the
+ * screenshot set, and a generated dossier.json describing the entry.
+ *
+ * The dossier is a canonical, machine-checked summary produced by the vendored
+ * make.fun kit. It captures the game's source/text representation and image
+ * metadata under strict size and count limits so graders can validate submissions
+ * consistently. In other words, this file is not gameplay code; it is the bridge
+ * from repository contents to a scorer-compatible package.
+ *
+ * Expected layout:
+ * - game/         static browser files loaded offline
+ * - screenshots/  PNG/JPEG renders, cover selected by filename order
+ * - dossier.json  canonical dossier emitted by buildDossier()
+ */
 // Emberfall — one night on Cinder Isle (Node 22, standard library only).
 // The playable game lives in ./game as static browser files (no network, no deps).
 // This script packages the entry for make.fun: it copies game/ and screenshots/
@@ -34,6 +52,9 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
+  // Build and write the canonical dossier. buildDossier validates structure/caps
+  // (file counts, byte budgets, screenshot rules, required index) before returning
+  // bytes, so a successful write means the output passed those checks.
   writeFileSync(
     join(out, 'dossier.json'),
     buildDossier(out, caps),

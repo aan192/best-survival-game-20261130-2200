@@ -1,8 +1,55 @@
-// Drawing only: the world's state and the current screen in, pixels out. The 1280x720
-// playfield is scaled to fit the window and centred, the margin filled with the
-// backdrop colour. The sky, the light and the ground all follow the day: a blue
-// morning, an ember dusk, a starlit night lit only by Ash's lantern and the fires.
-// Canvas shapes and text only — no images, no network, the same art in HUD and world.
+/**
+ * Rendering notes for Emberfall
+ * =============================
+ *
+ * Coordinate space and scaling
+ * ----------------------------
+ * The game is authored against a fixed logical field of 1280x720 units. The
+ * renderer measures the browser window, computes a uniform scale that fits the
+ * whole field, and centers it with letterbox margins. All drawing uses that
+ * transformed space, so gameplay visuals stay proportional on any screen size.
+ *
+ * Scene composition
+ * -----------------
+ * Each frame paints back-to-front: sky, ground, resource nodes, shelters,
+ * campfires, wolves, player, ambient embers, then night shading/light accents.
+ * This order keeps characters readable over terrain while letting fire glow and
+ * darkness overlays affect the final mood.
+ *
+ * Day/night presentation
+ * ----------------------
+ * The palette and gradients respond to world phase. Dawn, day, dusk, and night
+ * use different sky color sets. A sun or moon travels across the upper band,
+ * stars fade in during dusk/night, and ground tint shifts to reflect available
+ * light. The `daylight()` value from world state drives the overall transition.
+ *
+ * World objects
+ * -------------
+ * Trees, rocks, and berry bushes are drawn from live node state, including
+ * depletion/regrowth appearance. Campfires render stone rings, logs, and an
+ * animated flame when fueled; their glow radius visually communicates safety.
+ * Shelters are simple lean-to shapes placed in world coordinates. Wolves and
+ * Ash are stylized canvas figures, with facing/damage cues.
+ *
+ * Lighting model
+ * --------------
+ * At night and dusk, a semi-transparent dark layer covers the field. Firelight
+ * and Ash's lantern then punch lighter regions back in using additive blending.
+ * This creates readable danger zones: lit areas feel safe, unlit areas feel risky.
+ *
+ * HUD and overlays
+ * ----------------
+ * The HUD shows hearts for health, a hunger bar, phase/day progress, score, and
+ * inventory counts (wood, stone, berry). Objective/toast text provides immediate
+ * guidance. Panel overlays handle title, paused, game-over, and dawn-victory
+ * screens, while play mode keeps the world visible beneath status information.
+ *
+ * Determinism and assets
+ * ----------------------
+ * Decorative stars, grass tufts, and drifting embers are generated from fixed
+ * seeds so they look stable across runs. All visuals are canvas primitives and
+ * text; there are no external image assets or network dependencies.
+ */
 import { BUILD, DAY, FIELD, FONT, PALETTE, WOLF } from './config.js';
 import { KIND_BUSH, KIND_ROCK, KIND_TREE, daylight, phaseName } from './world.js';
 import { createRandom } from './random.js';
@@ -88,6 +135,8 @@ export function createRenderer(canvas) {
     });
   }
 
+  // Recomputes canvas backing size and the logical-to-pixel transform.
+  // Called on startup and window resize so the 1280x720 field stays centered.
   function resize() {
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(window.innerWidth * ratio);
@@ -114,6 +163,8 @@ export function createRenderer(canvas) {
     context.fill();
   }
 
+  // Paints the time-of-day backdrop: sky gradient, celestial body, stars,
+  // ground tint, pond, and grass detail. It sets the atmosphere for the frame.
   function drawSky(state) {
     const phase = displayPhase(state);
     const colors = skyColors(phase, state.elapsed);
@@ -371,6 +422,8 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Applies darkness during dusk/night and restores visibility around light
+  // sources. This visual pass reinforces firelight safety and night danger.
   function drawNightShade(state) {
     if (state.won) return;
     const phase = displayPhase(state);
@@ -500,6 +553,8 @@ export function createRenderer(canvas) {
   ];
 
   /** Paint one frame: the island, then the HUD or a panel for the screen the game is on. */
+  // Main frame compositor: clears margins, applies field transform, draws world
+  // layers in order, then HUD/panels for the active screen state.
   function draw(state, screen, best, objectiveText) {
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.fillStyle = PALETTE.backdrop;

@@ -1,3 +1,55 @@
+/**
+ * Emberfall world design notes
+ * ============================
+ *
+ * Premise
+ * -------
+ * Emberfall is a compact survival story set on Cinder Isle. The player guides
+ * Ash, a lantern-keeper stranded far from help, through one dangerous cycle of
+ * daylight and darkness. The island is small enough to read at a glance, but it
+ * asks the player to balance movement, gathering, and preparation under time
+ * pressure.
+ *
+ * Phase timeline
+ * --------------
+ * A full in-game day lasts 150 seconds and is split into four named phases:
+ *   - Dawn:  0s to 10s   — the island wakes, visibility rises, and planning begins.
+ *   - Day:   10s to 90s  — the main gathering window, safest for roaming.
+ *   - Dusk:  90s to 110s — light fades and wolves begin to appear.
+ *   - Night: 110s to 150s — darkness dominates; survival depends on preparation.
+ * Dawn arrives again at the end of night if Ash survives to 150 seconds.
+ *
+ * Core loop
+ * ---------
+ * The player explores the island to collect three resource types from nodes:
+ * emberwood from trees, stone from rocks, and emberberries from bushes. Wood and
+ * stone are spent on structures: a campfire costs 5 wood + 3 stone, while a
+ * lean-to costs 8 wood. A campfire can be fed additional wood to extend its fuel,
+ * creating a constant tension between spending wood now and saving it for later.
+ * Berries are food; eating them restores hunger. When ash-wolves threaten Ash,
+ * the lantern can be waved as a torch scare at the cost of wood.
+ *
+ * Threat model: ash-wolves
+ * ------------------------
+ * Ash-wolves are the night pressure. They begin spawning around dusk, patrol and
+ * close in on Ash, and can deal 12 damage on contact. Firelight is their main
+ * deterrent: wolves avoid or circle lit fire areas instead of freely attacking
+ * through them. Their presence defines the night, and they stop being the central
+ * threat when dawn arrives.
+ *
+ * Win and lose conditions
+ * -----------------------
+ * Victory: Ash survives until the timer reaches 150 seconds, reaching dawn.
+ * Defeat: Ash's health drops to 0 before dawn. Health can be lost to wolf
+ * attacks, starvation when hunger is empty, or exposure/cold pressure at night
+ * away from protective firelight.
+ *
+ * Implementation note
+ * -------------------
+ * This module owns rules and mutable state. It intentionally has no rendering,
+ * DOM, audio, or input-device knowledge. The step function returns event flags so
+ * outer layers can react without changing simulation decisions.
+ */
 // Emberfall's rules and state, with no drawing and no browser in it: Ash the
 // lantern-keeper, the island's trees, stones and berry bushes, the campfires and
 // lean-tos Ash builds, the ash-wolves that come at dusk, and the day that turns
@@ -11,6 +63,21 @@ export const KIND_TREE = 'tree';
 export const KIND_ROCK = 'rock';
 export const KIND_BUSH = 'bush';
 
+/**
+ * Event flags: the world's only outward signal
+ * --------------------------------------------
+ * `step()` never touches the DOM, audio, storage or screens. It reports what
+ * happened by OR-ing these bits into a single number, and the caller decides what
+ * each one means. That indirection is what lets the screenshot harness run the
+ * same rules with no browser, and it is why adding a new player-facing reaction
+ * (sound, haptic, announcement) never requires editing this file.
+ *
+ * Flags are advisory and may combine within one step — several can fire together
+ * on a hit that also extinguishes a fire. `EVENT_OVER` and `EVENT_WIN` are
+ * terminal: once either is set the step lock at the top of `step()` makes every
+ * later call a no-op returning 0, so callers do not need to guard against a match
+ * continuing past its end.
+ */
 export const EVENT_GATHER = 1;
 export const EVENT_BUILD = 2;
 export const EVENT_EAT = 4;
@@ -46,10 +113,45 @@ export function daylight(elapsed) {
   return 0.55 - 0.3 * ((elapsed - DAY.duskEnd) / (DAY.seconds - DAY.duskEnd));
 }
 
+// Computes straight-line distance between two points; used for range checks,
+// proximity decisions, and movement/vector calculations throughout the sim.
 function distance(ax, ay, bx, by) {
   return Math.hypot(ax - bx, ay - by);
 }
 
+/**
+ * createWorld(random)
+ * -------------------
+ * Builds the entire simulation from a single injected random function and returns
+ * a small surface: mutable `state`, `reset()`, `step()`, `objective()`, and a
+ * bound `phaseName()`. Everything the renderer and loop read lives on `state`;
+ * nothing else is reachable, which is what keeps the rules from leaking outward.
+ *
+ * Two properties are intentionally part of the contract:
+ *
+ * - No allocation after construction. `reset()` reuses the arrays and pushes the
+ *   scattered nodes into them; the step loop mutates in place. A steady frame
+ *   therefore produces no garbage, which keeps GC pauses out of a 60 Hz loop.
+ * - `random` is the sole source of variation, and only `reset()`/`spawnWolf()`
+ *   consume it. Seeding it fixes the island and, because wolves are drawn from the
+ *   same stream in the same order, the encounter sequence too.
+ *
+ * The rules inside, in the order a step applies them, are worth knowing when
+ * reading them: movement (keys override a click target, a click target clears on
+ * arrival), then the five player actions in a fixed priority, then passive drains
+ * (hunger, starvation, night cold outside firelight, lean-to healing), then fire
+ * burn-down, node regrowth, wolf spawning, wolf movement and contact, and finally
+ * the win/lose test with `DAY.seconds`.
+ *
+ * A few deliberate asymmetries: `gather()` prefers feeding a low fire over
+ * harvesting a nearer node (so a panic press of E near a dying fire does the
+ * urgent thing); a dead fire is still a valid feed target and will rekindle; a
+ * wolf already fleeing is never offered as a target; and wolves that share Ash's
+ * firelight circle the fire instead of advancing, so standing in the light is a
+ * real shelter rather than a slower hit. `objective()` is pure advice for the HUD
+ * and never gates play. `inFirelight()` is the single shared test behind both the
+ * cold rule and the wolves' hesitation, so the two can never disagree.
+ */
 export function createWorld(random) {
   const player = {
     x: 640,
@@ -134,6 +236,8 @@ export function createWorld(random) {
     state.won = false;
   }
 
+  // Stores a short HUD message and its display timer so the player gets feedback
+  // from world actions without the world depending on any UI rendering code.
   function say(text) {
     state.toast = text;
     state.toastTimer = 3;
@@ -297,6 +401,8 @@ export function createWorld(random) {
     return EVENT_TORCH;
   }
 
+  // Creates a new ash-wolf at a random island edge. Edge spawning keeps threats
+  // readable and avoids unfair appearances directly on top of the player.
   function spawnWolf() {
     // Wolves come from the island's edges — never out of the sky.
     const edge = [0, 1, 3][Math.floor(random() * 3)];
@@ -305,6 +411,8 @@ export function createWorld(random) {
     wolves.push({ x, y, flee: 0, howled: false });
   }
 
+  // Tests whether a point is inside any active campfire radius. This query is
+  // shared by cold damage and wolf behavior, making firelight a single rule.
   function inFirelight(x, y) {
     for (const fire of fires) {
       if (fire.fuel > 0 && distance(x, y, fire.x, fire.y) < BUILD.fireLightRadius) return true;

@@ -7,6 +7,23 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/**
+ * Dev-loop contract (added by the docs pass)
+ * ------------------------------------------
+ * Three guarantees keep this file boring, and all three are worth preserving:
+ *
+ * 1. `root` is frozen once, from this file's own location, so running the server
+ *    from any working directory still serves the same `game/` tree.
+ * 2. Every request path is normalised and then re-checked against `root`; a
+ *    symlink-free prefix test (`root + sep`) is what rejects `/../` styles of
+ *    escape before the filesystem is touched at all.
+ * 3. Nothing is cached (`no-store`) and only `127.0.0.1` is bound, so a changed
+ *    module shows up on reload and the port is never reachable off-host.
+ *
+ * The MIME table exists because a browser refuses to execute a module served as
+ * `application/octet-stream`; extending it is the only edit a new asset type
+ * should ever need here.
+ */
 const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
 const args = process.argv.slice(2);
 const portIndex = args.indexOf('--port');

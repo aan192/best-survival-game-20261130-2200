@@ -1,9 +1,18 @@
-// The screenshot scenes behind ?shot=day|dusk|night|dawn. Each one plays the real
-// rules forward from a fresh island for a fixed stretch of game time, steered by a
-// simple autopilot — walk to the nearest useful node and gather it, build a
-// campfire before dusk, feed it through the night, wave the lantern when a wolf
-// closes in — so every frame is what a short game really looks like, and the same
-// seed always gives the same frame. The dawn scene plays all the way to the win.
+/**
+ * Screenshot scene staging for Emberfall.
+ *
+ * This module produces deterministic, representative frames for documentation and
+ * store screenshots. Instead of faking visuals, it drives the real world simulation
+ * forward from a fresh seeded state using a small autopilot policy.
+ *
+ * The autopilot mirrors plausible player priorities: gather needed resources,
+ * build a campfire before dusk, keep it fueled, eat when hungry, scare nearby
+ * wolves when threatened, and shelter near fire during night. Because it uses the
+ * same rules as normal play, captured scenes reflect actual game behavior.
+ *
+ * Each exported scene advances for a chosen duration or until win/loss, then
+ * returns the screen mode the renderer should display.
+ */
 import { BUILD, DAY, STEP, WOLF } from './config.js';
 import { EVENT_OVER, EVENT_WIN, phaseName } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';

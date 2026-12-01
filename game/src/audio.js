@@ -1,6 +1,15 @@
-// Emberfall's sounds, synthesised with WebAudio: no audio files, no network.
-// Everything is guarded: with no user gesture yet the context stays suspended,
-// and a browser without audio simply hears nothing.
+/**
+ * Audio feedback module for Emberfall.
+ *
+ * This file provides lightweight synthesized sound effects using the WebAudio API.
+ * It intentionally avoids external audio assets to keep the game self-contained
+ * and offline-friendly. Each cue maps to a gameplay event (gather, build, eat,
+ * hurt, torch, howl, win, lose) and is triggered by the main loop.
+ *
+ * The implementation is defensive: context creation is lazy, resume/unlock is
+ * gesture-aware, unsupported browsers are tolerated, and sound failures are
+ * swallowed so audio never interrupts simulation or rendering.
+ */
 export function createAudio() {
   let context = null;
 

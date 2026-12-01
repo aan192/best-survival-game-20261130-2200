@@ -162,3 +162,24 @@ The score system rewards preparation and survival, but the biggest prize is simp
 
 Putting that together: 800 (gathers) + 50 (fire) + 40 (lean-to) + 120 (8 scares) + 500 (survive) = **1610**. The path is not about perfect combat; it is about efficient gathering early, a stable fire economy all night, and using the torch only when it protects both Ash and your fuel plan. If you have extra wood late, a few more scares or gathers can push the score higher, but never at the cost of letting the fire hit zero.
 
+## Reading the HUD and controls
+
+This section describes what the on-screen interface tells you during a run and how each input maps to an in-game action. It is meant as a player-facing reading guide; the underlying rules and values live in the simulation and config.
+
+### HUD elements
+
+**Five hearts (health).**  
+The row of hearts represents Ash's current health. The game tracks health on a 0-100 scale, and the hearts are a visual summary of that pool. A direct wolf hit costs **12 health**, so a single encounter is noticeable but not immediately fatal. Because health can also be lost to cold or starvation, the hearts are your overall safety margin, not just a combat meter.
+
+**Hunger bar.**  
+The hunger bar shows how much food reserve Ash has left. Hunger drains over time at a steady pace, so the bar is always moving slowly downward during normal play. Letting it empty is dangerous because starvation begins dealing health damage. Eating a berry refills a chunk of hunger, making the bar the main indicator for when to spend food.
+
+**Wood, stone, and berry counters.**  
+These counters show the resources currently in your inventory. Wood is the flexible survival currency: it is needed for campfires, lean-tos, fire feeding, and torch waves. Stone is primarily a campfire building material. Berries are your food supply for restoring hunger. Watching these counters together helps you decide whether you can afford to build, feed, scare, or eat.
+
+**Phase banner and progress bar.**  
+The phase banner names the current part of the survival cycle, such as dawn, day, dusk, or night. The progress bar gives a sense of how far the run has advanced through the full timed session. Together they answer the strategic question "how much time do I have left?" — a stable camp before night is very different from being caught unprepared when the banner shifts.
+
+**Score and best score.**  
+The score display tracks points earned in the current run through actions like gathering, building, scaring wolves, and surviving to dawn. The best score records the strongest result you have achieved, giving you a target to beat across attempts. Score is useful feedback, but it should usually follow survival decisions rather than replace them.
+

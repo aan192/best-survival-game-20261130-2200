@@ -14,6 +14,7 @@ export const SCREEN_OVER = 'over';
 export const SCREEN_WIN = 'win';
 
 const PANEL = { width: 660, top: 150, line: 32, bottom: 76 };
+const PHASE_LABEL = { dawn: 'Dawn', day: 'Daylight', dusk: 'Dusk', night: 'Night' };
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -27,36 +28,65 @@ function hexToRgb(hex) {
 function mix(hexA, hexB, t) {
   const a = hexToRgb(hexA);
   const b = hexToRgb(hexB);
-  return `rgb(${Math.round(lerp(a[0], b[0], t))}, ${Math.round(lerp(a[1], b[1], t))}, ${Math.round(lerp(a[2], b[2], t))})`;
+  const r = Math.round(lerp(a[0], b[0], t));
+  const g = Math.round(lerp(a[1], b[1], t));
+  const bl = Math.round(lerp(a[2], b[2], t));
+  return `rgb(${r}, ${g}, ${bl})`;
 }
 
 function displayPhase(state) {
   return state.won ? 'dawn' : phaseName(state.elapsed);
 }
 
-const PHASE_LABEL = { dawn: 'Dawn', day: 'Daylight', dusk: 'Dusk', night: 'Night' };
-
 function skyColors(phase, elapsed) {
   if (phase === 'day') return PALETTE.skyDay;
   if (phase === 'dawn') return PALETTE.skyDawn;
   if (phase === 'night') return PALETTE.skyNight;
   const t = (elapsed - DAY.dayEnd) / (DAY.duskEnd - DAY.dayEnd);
-  return [mix(PALETTE.skyDay[0], PALETTE.skyDusk[0], t), mix(PALETTE.skyDay[1], PALETTE.skyDusk[1], t), mix(PALETTE.skyDay[2], PALETTE.skyDusk[2], t)];
+  return [
+    mix(PALETTE.skyDay[0], PALETTE.skyDusk[0], t),
+    mix(PALETTE.skyDay[1], PALETTE.skyDusk[1], t),
+    mix(PALETTE.skyDay[2], PALETTE.skyDusk[2], t),
+  ];
 }
 
 export function createRenderer(canvas) {
   const context = canvas.getContext('2d');
   const view = { scale: 1, x: 0, y: 0 };
+
   // Fixed seeds, so the stars, the grass and the drifting embers are the same every load.
   const starRandom = createRandom(11);
   const stars = [];
-  for (let i = 0; i < 80; i += 1) stars.push({ x: starRandom() * FIELD.width, y: starRandom() * 150, r: 0.6 + starRandom() * 1.4, p: starRandom() * 6.28 });
+  for (let i = 0; i < 80; i += 1) {
+    stars.push({
+      x: starRandom() * FIELD.width,
+      y: starRandom() * 150,
+      r: 0.6 + starRandom() * 1.4,
+      p: starRandom() * 6.28,
+    });
+  }
+
   const tuftRandom = createRandom(23);
   const tufts = [];
-  for (let i = 0; i < 90; i += 1) tufts.push({ x: tuftRandom() * FIELD.width, y: 190 + tuftRandom() * 500, s: 0.7 + tuftRandom() * 0.9 });
+  for (let i = 0; i < 90; i += 1) {
+    tufts.push({
+      x: tuftRandom() * FIELD.width,
+      y: 190 + tuftRandom() * 500,
+      s: 0.7 + tuftRandom() * 0.9,
+    });
+  }
+
   const emberRandom = createRandom(47);
   const embers = [];
-  for (let i = 0; i < 42; i += 1) embers.push({ x: emberRandom() * FIELD.width, y: emberRandom() * FIELD.height, s: 0.5 + emberRandom() * 1.6, v: 12 + emberRandom() * 22, p: emberRandom() * 6.28 });
+  for (let i = 0; i < 42; i += 1) {
+    embers.push({
+      x: emberRandom() * FIELD.width,
+      y: emberRandom() * FIELD.height,
+      s: 0.5 + emberRandom() * 1.6,
+      v: 12 + emberRandom() * 22,
+      p: emberRandom() * 6.28,
+    });
+  }
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -93,6 +123,7 @@ export function createRenderer(canvas) {
     gradient.addColorStop(1, colors[2]);
     context.fillStyle = gradient;
     context.fillRect(0, 0, FIELD.width, 170);
+
     const light = daylight(state.elapsed);
     // Sun by day, moon by night, both riding one arc across the sky band.
     const progress = Math.min(1, state.elapsed / DAY.seconds);
@@ -109,19 +140,24 @@ export function createRenderer(canvas) {
       context.fillStyle = PALETTE.skyNight[0];
       circle(cx + 10, cy - 6, 20);
     }
+
     if (phase === 'night' || phase === 'dusk') {
       const night = phase === 'night' ? 1 : 0.4;
       for (const star of stars) {
-        context.fillStyle = `rgba(255, 255, 255, ${(0.35 + 0.55 * Math.abs(Math.sin(state.elapsed * 0.7 + star.p))) * night})`;
+        const twinkle = 0.35 + 0.55 * Math.abs(Math.sin(state.elapsed * 0.7 + star.p));
+        context.fillStyle = `rgba(255, 255, 255, ${twinkle * night})`;
         circle(star.x, star.y, star.r);
       }
     }
+
     // Ground below the sky band, its colour following the light, with a pond the island keeps.
-    const ground = phase === 'day' ? PALETTE.groundDay : phase === 'night' ? PALETTE.groundNight : PALETTE.groundDawn;
+    const ground =
+      phase === 'day' ? PALETTE.groundDay : phase === 'night' ? PALETTE.groundNight : PALETTE.groundDawn;
     context.fillStyle = ground;
     context.fillRect(0, 170, FIELD.width, FIELD.height - 170);
     context.fillStyle = mix(ground, '#000000', 0.25);
     context.fillRect(0, 170, FIELD.width, 8);
+
     context.fillStyle = phase === 'night' ? PALETTE.pondNight : PALETTE.pond;
     context.beginPath();
     context.ellipse(180, 590, 150, 52, 0, 0, Math.PI * 2);
@@ -130,6 +166,7 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.ellipse(150, 578, 70, 14, -0.1, 0, Math.PI * 2);
     context.fill();
+
     // Grass tufts, darker than the ground, for texture.
     context.fillStyle = mix(ground, '#000000', 0.35);
     for (const tuft of tufts) {
@@ -143,8 +180,7 @@ export function createRenderer(canvas) {
     if (node.kind === KIND_TREE) {
       context.fillStyle = PALETTE.treeTrunk;
       context.fillRect(node.x - 5, node.y - 6, 10, 26);
-      const leaf = node.hits > 0 ? PALETTE.treeLeaf : PALETTE.treeLeaf2;
-      context.fillStyle = leaf;
+      context.fillStyle = node.hits > 0 ? PALETTE.treeLeaf : PALETTE.treeLeaf2;
       circle(node.x, node.y - 26, 24);
       circle(node.x - 18, node.y - 12, 16);
       circle(node.x + 18, node.y - 12, 16);
@@ -152,7 +188,10 @@ export function createRenderer(canvas) {
         context.fillStyle = PALETTE.treeTrunk;
         context.fillRect(node.x - 8, node.y - 4, 16, 8);
       }
-    } else if (node.kind === KIND_ROCK) {
+      return;
+    }
+
+    if (node.kind === KIND_ROCK) {
       context.fillStyle = PALETTE.rock;
       context.beginPath();
       context.moveTo(node.x - 22, node.y + 10);
@@ -168,13 +207,16 @@ export function createRenderer(canvas) {
       context.lineTo(node.x + 12, node.y + 10);
       context.closePath();
       context.fill();
-    } else {
-      context.fillStyle = PALETTE.berryBush;
-      circle(node.x, node.y - 6, 22);
-      circle(node.x - 16, node.y + 2, 14);
-      circle(node.x + 16, node.y + 2, 14);
-      context.fillStyle = PALETTE.berry;
-      for (let i = 0; i < node.hits; i += 1) circle(node.x - 12 + i * 12, node.y - 10, 4);
+      return;
+    }
+
+    context.fillStyle = PALETTE.berryBush;
+    circle(node.x, node.y - 6, 22);
+    circle(node.x - 16, node.y + 2, 14);
+    circle(node.x + 16, node.y + 2, 14);
+    context.fillStyle = PALETTE.berry;
+    for (let i = 0; i < node.hits; i += 1) {
+      circle(node.x - 12 + i * 12, node.y - 10, 4);
     }
   }
 
@@ -208,13 +250,27 @@ export function createRenderer(canvas) {
     context.fillRect(fire.x - 18, fire.y - 4, 36, 6);
     context.fillRect(fire.x - 18, fire.y + 2, 36, 6);
     if (!lit) return;
+
     const flicker = 1 + 0.18 * Math.sin(elapsed * 9) + 0.1 * Math.sin(elapsed * 23);
-    const glow = context.createRadialGradient(fire.x, fire.y - 8, 8, fire.x, fire.y - 8, BUILD.fireLightRadius);
+    const glow = context.createRadialGradient(
+      fire.x,
+      fire.y - 8,
+      8,
+      fire.x,
+      fire.y - 8,
+      BUILD.fireLightRadius,
+    );
     glow.addColorStop(0, 'rgba(255, 209, 102, 0.34)');
     glow.addColorStop(0.5, 'rgba(244, 132, 95, 0.14)');
     glow.addColorStop(1, 'rgba(244, 132, 95, 0)');
     context.fillStyle = glow;
-    context.fillRect(fire.x - BUILD.fireLightRadius, fire.y - BUILD.fireLightRadius, BUILD.fireLightRadius * 2, BUILD.fireLightRadius * 2);
+    context.fillRect(
+      fire.x - BUILD.fireLightRadius,
+      fire.y - BUILD.fireLightRadius,
+      BUILD.fireLightRadius * 2,
+      BUILD.fireLightRadius * 2,
+    );
+
     context.fillStyle = PALETTE.fireEdge;
     context.beginPath();
     context.moveTo(fire.x - 14, fire.y + 4);
@@ -222,6 +278,7 @@ export function createRenderer(canvas) {
     context.quadraticCurveTo(fire.x + 16, fire.y - 26 * flicker, fire.x + 14, fire.y + 4);
     context.closePath();
     context.fill();
+
     context.fillStyle = PALETTE.fireMid;
     context.beginPath();
     context.moveTo(fire.x - 9, fire.y + 4);
@@ -229,6 +286,7 @@ export function createRenderer(canvas) {
     context.quadraticCurveTo(fire.x + 10, fire.y - 16 * flicker, fire.x + 9, fire.y + 4);
     context.closePath();
     context.fill();
+
     context.fillStyle = PALETTE.fireCore;
     circle(fire.x, fire.y - 2, 6 * flicker);
   }
@@ -239,10 +297,12 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.ellipse(wolf.x, wolf.y + 12, 20, 6, 0, 0, Math.PI * 2);
     context.fill();
+
     context.fillStyle = fleeing ? PALETTE.wolfDark : PALETTE.wolf;
     context.beginPath();
     context.ellipse(wolf.x, wolf.y, 22, 11, 0, 0, Math.PI * 2);
     context.fill();
+
     const dir = wolf.x < 640 ? 1 : -1;
     circle(wolf.x + dir * 20, wolf.y - 6, 9);
     context.beginPath();
@@ -251,12 +311,14 @@ export function createRenderer(canvas) {
     context.lineTo(wolf.x + dir * 21, wolf.y - 13);
     context.closePath();
     context.fill();
+
     context.beginPath();
     context.moveTo(wolf.x - dir * 20, wolf.y + 2);
     context.lineTo(wolf.x - dir * 34, wolf.y - 8 + Math.sin(elapsed * 6) * 3);
     context.lineTo(wolf.x - dir * 30, wolf.y + 6);
     context.closePath();
     context.fill();
+
     context.fillStyle = PALETTE.wolfEye;
     circle(wolf.x + dir * 24, wolf.y - 8, 2.4);
   }
@@ -268,31 +330,33 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.ellipse(p.x, p.y + 16, 18, 6, 0, 0, Math.PI * 2);
     context.fill();
-    if (!blink) {
-      context.fillStyle = PALETTE.playerCloak;
-      context.beginPath();
-      context.moveTo(p.x - 14, p.y + 14);
-      context.quadraticCurveTo(p.x - 16, p.y - 12, p.x, p.y - 16);
-      context.quadraticCurveTo(p.x + 16, p.y - 12, p.x + 14, p.y + 14);
-      context.closePath();
-      context.fill();
-      context.fillStyle = PALETTE.playerHood;
-      circle(p.x, p.y - 14, 11);
-      context.fillStyle = PALETTE.playerSkin;
-      circle(p.x + p.facing * 4, p.y - 13, 5);
-      // The lantern, held out on the facing side: Ash's own small light.
-      const lx = p.x + p.facing * 22;
-      const ly = p.y - 2;
-      const glow = context.createRadialGradient(lx, ly, 2, lx, ly, 46);
-      glow.addColorStop(0, 'rgba(255, 209, 102, 0.5)');
-      glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
-      context.fillStyle = glow;
-      circle(lx, ly, 46);
-      context.fillStyle = '#3a2c14';
-      context.fillRect(lx - 4, ly - 8, 8, 12);
-      context.fillStyle = PALETTE.lantern;
-      circle(lx, ly - 2, 4);
-    }
+    if (blink) return;
+
+    context.fillStyle = PALETTE.playerCloak;
+    context.beginPath();
+    context.moveTo(p.x - 14, p.y + 14);
+    context.quadraticCurveTo(p.x - 16, p.y - 12, p.x, p.y - 16);
+    context.quadraticCurveTo(p.x + 16, p.y - 12, p.x + 14, p.y + 14);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = PALETTE.playerHood;
+    circle(p.x, p.y - 14, 11);
+    context.fillStyle = PALETTE.playerSkin;
+    circle(p.x + p.facing * 4, p.y - 13, 5);
+
+    // The lantern, held out on the facing side: Ash's own small light.
+    const lx = p.x + p.facing * 22;
+    const ly = p.y - 2;
+    const glow = context.createRadialGradient(lx, ly, 2, lx, ly, 46);
+    glow.addColorStop(0, 'rgba(255, 209, 102, 0.5)');
+    glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+    context.fillStyle = glow;
+    circle(lx, ly, 46);
+    context.fillStyle = '#3a2c14';
+    context.fillRect(lx - 4, ly - 8, 8, 12);
+    context.fillStyle = PALETTE.lantern;
+    circle(lx, ly - 2, 4);
   }
 
   function drawEmbers(state) {
@@ -301,7 +365,8 @@ export function createRenderer(canvas) {
     for (const ember of embers) {
       const y = ((ember.y - state.elapsed * ember.v) % FIELD.height + FIELD.height) % FIELD.height;
       const x = ember.x + Math.sin(state.elapsed * 0.5 + ember.p) * 14;
-      context.fillStyle = `rgba(255, 170, 80, ${alpha * (0.4 + 0.4 * Math.sin(state.elapsed * 2 + ember.p))})`;
+      const a = alpha * (0.4 + 0.4 * Math.sin(state.elapsed * 2 + ember.p));
+      context.fillStyle = `rgba(255, 170, 80, ${a})`;
       circle(x, y, ember.s);
     }
   }
@@ -310,18 +375,28 @@ export function createRenderer(canvas) {
     if (state.won) return;
     const phase = displayPhase(state);
     if (phase !== 'night' && phase !== 'dusk') return;
+
     const darkness = phase === 'night' ? 0.42 : 0.2;
     context.fillStyle = `rgba(8, 12, 30, ${darkness})`;
     context.fillRect(0, 0, FIELD.width, FIELD.height);
+
     context.globalCompositeOperation = 'lighter';
     for (const fire of state.fires) {
       if (fire.fuel <= 0) continue;
-      const glow = context.createRadialGradient(fire.x, fire.y, 10, fire.x, fire.y, BUILD.fireLightRadius + 40);
+      const glow = context.createRadialGradient(
+        fire.x,
+        fire.y,
+        10,
+        fire.x,
+        fire.y,
+        BUILD.fireLightRadius + 40,
+      );
       glow.addColorStop(0, 'rgba(255, 190, 90, 0.22)');
       glow.addColorStop(1, 'rgba(255, 190, 90, 0)');
       context.fillStyle = glow;
       circle(fire.x, fire.y, BUILD.fireLightRadius + 40);
     }
+
     const p = state.player;
     const lamp = context.createRadialGradient(p.x, p.y, 4, p.x, p.y, 90);
     lamp.addColorStop(0, 'rgba(255, 209, 102, 0.16)');
@@ -336,10 +411,10 @@ export function createRenderer(canvas) {
     context.fillStyle = 'rgba(10, 13, 20, 0.72)';
     context.fillRect(0, 0, FIELD.width, 62);
     context.textBaseline = 'top';
+
     // Health as hearts, hunger as a bar: the two readouts the brief asks for.
     let hx = 24;
-    const hearts = 5;
-    for (let i = 0; i < hearts; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       const filled = state.health > i * 20;
       text(filled ? '♥' : '♡', hx, 16, 26, filled ? PALETTE.heart : PALETTE.heartEmpty, 'left');
       hx += 30;
@@ -349,6 +424,7 @@ export function createRenderer(canvas) {
     context.fillRect(88, 44, 150, 12);
     context.fillStyle = PALETTE.hunger;
     context.fillRect(88, 44, Math.max(0, 150 * (state.hunger / 100)), 12);
+
     // The day dial in the middle: phase name and the march toward dawn.
     const dialX = FIELD.width / 2;
     text(phase === 'night' ? '☾' : '☀', dialX - 92, 14, 26, PALETTE.gold, 'left');
@@ -358,6 +434,7 @@ export function createRenderer(canvas) {
     context.fillRect(dialX - 58, 46, 220, 6);
     context.fillStyle = PALETTE.gold;
     context.fillRect(dialX - 58, 46, 220 * progress, 6);
+
     // Inventory on the right: wood, stone, berries — the small inventory.
     const items = [
       { label: 'Wood', value: state.wood, color: '#b08954' },
@@ -375,6 +452,7 @@ export function createRenderer(canvas) {
       ix -= width + 34;
     }
     text(`Score ${state.score}`, FIELD.width - 24, 42, 14, PALETTE.muted, 'right');
+
     // The objective and the toast, low on the screen where they do not cover play.
     if (objectiveText) {
       context.fillStyle = 'rgba(10, 13, 20, 0.66)';
@@ -385,7 +463,14 @@ export function createRenderer(canvas) {
     if (state.toastTimer > 0 && state.toast) {
       text(state.toast, FIELD.width / 2, 74, 20, PALETTE.gold, 'center');
     }
-    text('WASD move · E gather / feed fire · B campfire · L lean-to · Q eat · Space scare wolves', FIELD.width - 24, FIELD.height - 28, 14, PALETTE.muted, 'right');
+    text(
+      'WASD move · E gather / feed fire · B campfire · L lean-to · Q eat · Space scare wolves',
+      FIELD.width - 24,
+      FIELD.height - 28,
+      14,
+      PALETTE.muted,
+      'right',
+    );
   }
 
   function drawPanel(title, lines, prompt) {
@@ -420,6 +505,7 @@ export function createRenderer(canvas) {
     context.fillStyle = PALETTE.backdrop;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+
     drawSky(state);
     for (const node of state.nodes) drawNode(node);
     for (const shelter of state.shelters) drawShelter(shelter);
@@ -428,19 +514,31 @@ export function createRenderer(canvas) {
     drawPlayer(state, state.elapsed);
     drawEmbers(state);
     drawNightShade(state);
+
     if (screen === SCREEN_TITLE) {
       const lines = [...TITLE_LINES];
       lines[3] = best > 0 ? `Best score ${best}` : 'Your first night starts at dawn.';
       drawPanel('EMBERFALL', lines, 'Press Space or click to begin');
       return;
     }
+
     drawHud(state, objectiveText);
-    if (screen === SCREEN_PAUSED) drawPanel('Paused', ['The wolves will wait. The fire will not.'], 'Press P to keep going');
-    else if (screen === SCREEN_OVER) {
-      drawPanel('The night took Ash', [`Score ${state.score}`, `Best ${best}`, 'The fire died, or the wolves closed in.'], 'Press Space or click to try again');
+    if (screen === SCREEN_PAUSED) {
+      drawPanel('Paused', ['The wolves will wait. The fire will not.'], 'Press P to keep going');
+    } else if (screen === SCREEN_OVER) {
+      drawPanel(
+        'The night took Ash',
+        [`Score ${state.score}`, `Best ${best}`, 'The fire died, or the wolves closed in.'],
+        'Press Space or click to try again',
+      );
     } else if (screen === SCREEN_WIN) {
-      drawPanel('Dawn breaks — you survived', [`Score ${state.score}`, `Best ${best}`, 'The wolves are gone. The fire held. Ash lives.'], 'Press Space or click to play again');
+      drawPanel(
+        'Dawn breaks — you survived',
+        [`Score ${state.score}`, `Best ${best}`, 'The wolves are gone. The fire held. Ash lives.'],
+        'Press Space or click to play again',
+      );
     }
+
     // A low-health warning the player cannot miss.
     if (screen === SCREEN_PLAY && state.health > 0 && state.health < 30) {
       const pulse = 0.1 + 0.08 * Math.sin(state.elapsed * 5);

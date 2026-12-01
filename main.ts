@@ -1,9 +1,7 @@
-// Emberfall — one night on Cinder Isle (Node 22, standard library only): the game is
-// this directory's game/ folder, plain static files a desktop browser loads offline
-// (game/index.html and its ES modules, no library and no network request), and the
-// program hands it in. It copies game/ and screenshots/ from beside this file to
-// /output and writes /output/dossier.json, the summary the judge reads, with the
-// vendored make.fun library.
+// Emberfall — one night on Cinder Isle (Node 22, standard library only).
+// The playable game lives in ./game as static browser files (no network, no deps).
+// This script packages the entry for make.fun: it copies game/ and screenshots/
+// into the output directory and writes dossier.json via the vendored kit library.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

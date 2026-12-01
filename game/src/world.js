@@ -29,7 +29,9 @@ const PHASES = [
 ];
 
 export function phaseName(elapsed) {
-  for (const phase of PHASES) if (elapsed < phase.until) return phase.name;
+  for (const phase of PHASES) {
+    if (elapsed < phase.until) return phase.name;
+  }
   return 'night';
 }
 
@@ -38,7 +40,9 @@ export function daylight(elapsed) {
   const phase = phaseName(elapsed);
   if (phase === 'day') return 1;
   if (phase === 'dawn') return 0.55 + 0.45 * (elapsed / DAY.dawnEnd);
-  if (phase === 'dusk') return 1 - 0.45 * ((elapsed - DAY.dayEnd) / (DAY.duskEnd - DAY.dayEnd));
+  if (phase === 'dusk') {
+    return 1 - 0.45 * ((elapsed - DAY.dayEnd) / (DAY.duskEnd - DAY.dayEnd));
+  }
   return 0.55 - 0.3 * ((elapsed - DAY.duskEnd) / (DAY.seconds - DAY.duskEnd));
 }
 
@@ -47,7 +51,14 @@ function distance(ax, ay, bx, by) {
 }
 
 export function createWorld(random) {
-  const player = { x: 640, y: 430, invulnerable: 0, gatherCooldown: 0, torchCooldown: 0, facing: 1 };
+  const player = {
+    x: 640,
+    y: 430,
+    invulnerable: 0,
+    gatherCooldown: 0,
+    torchCooldown: 0,
+    facing: 1,
+  };
   const nodes = [];
   const fires = [];
   const shelters = [];
@@ -98,13 +109,16 @@ export function createWorld(random) {
     player.gatherCooldown = 0;
     player.torchCooldown = 0;
     player.facing = 1;
+
     nodes.length = 0;
     nodes.push(...scatter(NODE.treeCount, KIND_TREE, 110));
     nodes.push(...scatter(NODE.rockCount, KIND_ROCK, 100));
     nodes.push(...scatter(NODE.bushCount, KIND_BUSH, 100));
+
     fires.length = 0;
     shelters.length = 0;
     wolves.length = 0;
+
     state.health = VITALS.healthMax;
     state.hunger = VITALS.hungerMax;
     state.wood = 0;
@@ -170,6 +184,7 @@ export function createWorld(random) {
   /** E near a node gathers it; E near a low fire feeds it a stick of wood first. */
   function gather() {
     if (player.gatherCooldown > 0) return 0;
+
     const fire = nearestFire(PLAYER.gatherRange);
     if (fire !== null && fire.fuel < 25 && state.wood > 0) {
       player.gatherCooldown = PLAYER.gatherCooldown;
@@ -178,6 +193,7 @@ export function createWorld(random) {
       say(fire.fuel <= BUILD.feedWoodSeconds ? 'Rekindled the fire.' : 'Fed the fire. It burns brighter.');
       return EVENT_GATHER;
     }
+
     const node = nearestNode(PLAYER.gatherRange);
     if (node !== null) {
       player.gatherCooldown = PLAYER.gatherCooldown;
@@ -189,6 +205,7 @@ export function createWorld(random) {
       if (node.hits === 0) node.regrow = NODE.regrowSeconds;
       return EVENT_GATHER;
     }
+
     if (fire !== null && state.wood > 0 && fire.fuel < BUILD.fireFuelMax) {
       player.gatherCooldown = PLAYER.gatherCooldown;
       state.wood -= 1;
@@ -196,6 +213,7 @@ export function createWorld(random) {
       say('Fed the fire. It burns brighter.');
       return EVENT_GATHER;
     }
+
     return 0;
   }
 
@@ -212,7 +230,11 @@ export function createWorld(random) {
     }
     state.wood -= BUILD.fireWood;
     state.stone -= BUILD.fireStone;
-    fires.push({ x: player.x + player.facing * 44, y: player.y + 26, fuel: BUILD.fireFuelSeconds });
+    fires.push({
+      x: player.x + player.facing * 44,
+      y: player.y + 26,
+      fuel: BUILD.fireFuelSeconds,
+    });
     state.score += SCORE.buildFire;
     say('Campfire built. The dark keeps its distance — while it burns.');
     return EVENT_BUILD;
@@ -257,11 +279,15 @@ export function createWorld(random) {
       say('A torch wave needs 1 wood.');
       return 0;
     }
+
     const scared = [];
     for (const wolf of wolves) {
-      if (wolf.flee <= 0 && distance(player.x, player.y, wolf.x, wolf.y) < WOLF.torchRange) scared.push(wolf);
+      if (wolf.flee <= 0 && distance(player.x, player.y, wolf.x, wolf.y) < WOLF.torchRange) {
+        scared.push(wolf);
+      }
     }
     if (scared.length === 0) return 0;
+
     player.torchCooldown = WOLF.torchCooldown;
     state.wood -= WOLF.torchWood;
     for (const wolf of scared) {
@@ -291,18 +317,21 @@ export function createWorld(random) {
     if (state.won) return 'Dawn breaks. You lived.';
     if (state.over) return 'The night took Ash.';
     const phase = phaseName(state.elapsed);
+
     if (fires.length === 0) {
       if (state.wood < BUILD.fireWood || state.stone < BUILD.fireStone) {
         return `Gather wood and stone — ${state.wood}/${BUILD.fireWood} wood, ${state.stone}/${BUILD.fireStone} stone`;
       }
       return 'Press B: build a campfire before dark';
     }
+
     const fire = fires[0];
     if (phase === 'night' || phase === 'dusk') {
       if (fire.fuel < 15 && state.wood > 0) return 'Feed the fire (E) — it is burning low';
       if (fire.fuel <= 0) return 'The fire is out. Gather wood, build again, and run';
       return 'Stay in the firelight. Dawn is coming.';
     }
+
     if (state.wood < 4) return 'Gather more wood — the fire eats all night';
     return 'Eat berries (Q) if hungry. Dusk is coming.';
   }
@@ -313,6 +342,7 @@ export function createWorld(random) {
    */
   function step(dt, input) {
     if (state.over || state.won) return 0;
+
     let events = 0;
     state.elapsed += dt;
     if (state.toastTimer > 0) state.toastTimer -= dt;
@@ -326,8 +356,9 @@ export function createWorld(random) {
     if ((dx !== 0 || dy !== 0) && state.moveTarget) state.moveTarget = null;
     if (dx === 0 && dy === 0 && state.moveTarget) {
       const d = distance(player.x, player.y, state.moveTarget.x, state.moveTarget.y);
-      if (d < 10) state.moveTarget = null;
-      else {
+      if (d < 10) {
+        state.moveTarget = null;
+      } else {
         dx = (state.moveTarget.x - player.x) / d;
         dy = (state.moveTarget.y - player.y) / d;
       }
@@ -348,6 +379,7 @@ export function createWorld(random) {
     // Hunger, starvation, the night cold, and the lean-to's slow mend.
     state.hunger = Math.max(0, state.hunger - VITALS.hungerDrain * dt);
     if (state.hunger <= 0) state.health -= VITALS.starveDrain * dt;
+
     const phase = phaseName(state.elapsed);
     if (phase === 'night' && !inFirelight(player.x, player.y)) {
       state.health -= VITALS.freezeDrain * dt;
@@ -378,6 +410,7 @@ export function createWorld(random) {
         if (node.regrow <= 0) node.hits = NODE.hits;
       }
     }
+
     if (phase === 'dusk' || phase === 'night') {
       state.wolfTimer -= dt;
       if (state.wolfTimer <= 0 && wolves.length < WOLF.maxNight) {
@@ -387,6 +420,7 @@ export function createWorld(random) {
         say('A howl, close by. The ash-wolves are out.');
       }
     }
+
     for (let i = wolves.length - 1; i >= 0; i -= 1) {
       const wolf = wolves[i];
       if (wolf.flee > 0) {
@@ -394,14 +428,19 @@ export function createWorld(random) {
         const d = distance(wolf.x, wolf.y, player.x, player.y) || 1;
         wolf.x += ((wolf.x - player.x) / d) * WOLF.speed * 1.4 * dt;
         wolf.y += ((wolf.y - player.y) / d) * WOLF.speed * 1.4 * dt;
-        if (wolf.x < -60 || wolf.x > 1340 || wolf.y < -60 || wolf.y > 780) wolves.splice(i, 1);
+        if (wolf.x < -60 || wolf.x > 1340 || wolf.y < -60 || wolf.y > 780) {
+          wolves.splice(i, 1);
+        }
         continue;
       }
+
       const d = distance(wolf.x, wolf.y, player.x, player.y) || 1;
       const lit = inFirelight(wolf.x, wolf.y);
       if (lit && inFirelight(player.x, player.y)) {
         // The fire holds them: they circle its edge, waiting for it to die.
-        const fire = fires.find((f) => f.fuel > 0 && distance(wolf.x, wolf.y, f.x, f.y) < BUILD.fireLightRadius + 30);
+        const fire = fires.find(
+          (f) => f.fuel > 0 && distance(wolf.x, wolf.y, f.x, f.y) < BUILD.fireLightRadius + 30,
+        );
         if (fire) {
           const angle = Math.atan2(wolf.y - fire.y, wolf.x - fire.x) + dt * 0.5;
           const r = BUILD.fireLightRadius + 12;
@@ -412,6 +451,7 @@ export function createWorld(random) {
         wolf.x += ((player.x - wolf.x) / d) * WOLF.speed * dt;
         wolf.y += ((player.y - wolf.y) / d) * WOLF.speed * dt;
       }
+
       if (d < PLAYER.radius + 14 && player.invulnerable <= 0) {
         state.health -= WOLF.damage;
         player.invulnerable = PLAYER.invulnerable;
@@ -433,6 +473,7 @@ export function createWorld(random) {
       state.score += SCORE.survive;
       events |= EVENT_WIN;
     }
+
     return events;
   }
 
